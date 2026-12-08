@@ -8,6 +8,7 @@ data class ContactListOptions(
     val nameOrder: NameOrder = NameOrder.GIVEN_FIRST,
     val onlyWithPhone: Boolean = true,
     val hiddenAccounts: Set<AccountRef> = emptySet(),
+    val requiredAccounts: Set<AccountRef>? = null,
 ) {
     companion object {
         const val PREF_NAME_ORDER = "contacts_name_order"

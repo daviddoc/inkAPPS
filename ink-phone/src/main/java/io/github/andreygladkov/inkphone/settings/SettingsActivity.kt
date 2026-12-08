@@ -20,6 +20,7 @@ import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkPagedActivity
 import io.github.andreygladkov.ink.ui.InkPagedItems
 import io.github.andreygladkov.ink.ui.InkSettings
+import io.github.andreygladkov.ink.ui.InkSwitchRow
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.inkphone.R
 import io.github.andreygladkov.inkphone.call.CallLauncher
@@ -28,6 +29,7 @@ import io.github.andreygladkov.inkphone.call.QuickReplies
 import io.github.andreygladkov.inkphone.canReadContacts
 import io.github.andreygladkov.inkphone.contacts.AccountLabels
 import io.github.andreygladkov.inkphone.contacts.AccountRef
+import io.github.andreygladkov.inkphone.contacts.ContactLabelStore
 import io.github.andreygladkov.inkphone.contacts.ContactListOptions
 import io.github.andreygladkov.inkphone.contacts.NameOrder
 import io.github.andreygladkov.inkphone.dialer.DialerScreen
@@ -98,6 +100,11 @@ class SettingsActivity : InkPagedActivity() {
                 ContactListOptions.from(prefs).nameOrder,
             ) { order -> prefs.edit { putString(ContactListOptions.PREF_NAME_ORDER, order.name) } }
         }
+        item {
+            wideButton(R.string.settings_contact_labels, R.drawable.ic_tab_contacts) {
+                startActivity(Intent(this@SettingsActivity, ContactLabelsActivity::class.java))
+            }
+        }
         addShownAccounts()
     }
 
@@ -118,24 +125,14 @@ class SettingsActivity : InkPagedActivity() {
         accounts.forEach { account -> item { accountToggle(account, labels.label(account)) } }
     }
 
-    private fun accountToggle(account: AccountRef, label: String) = InkButton(this).apply {
-        text = label
-        textScale = InkStyle.SECONDARY_SCALE
-        maxLines = 1
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        iconPosition = InkButton.IconPosition.START
-        iconSizeDp = ICON_DP
-        fun refresh() {
-            icon = if (account in ContactListOptions.from(prefs).hiddenAccounts) R.drawable.ic_check_box_blank else R.drawable.ic_check_box
-        }
-        refresh()
-        setOnClickListener {
-            val hidden = ContactListOptions.from(prefs).hiddenAccounts.toMutableSet()
-            if (!hidden.add(account)) hidden.remove(account)
-            prefs.edit { putStringSet(ContactListOptions.PREF_HIDDEN_ACCOUNTS, hidden.map { it.encode() }.toSet()) }
-            refresh()
-        }
-        layoutParams = rowParams()
+    private fun accountToggle(account: AccountRef, label: String) = InkSwitchRow(
+        context = this,
+        title = label,
+        initialChecked = account !in ContactListOptions.from(prefs).hiddenAccounts,
+    ) { shown ->
+        val hidden = ContactListOptions.from(prefs).hiddenAccounts.toMutableSet()
+        if (shown) hidden.remove(account) else hidden.add(account)
+        prefs.edit { putStringSet(ContactListOptions.PREF_HIDDEN_ACCOUNTS, hidden.map { it.encode() }.toSet()) }
     }
 
     private fun InkPagedItems.addCalls() {
@@ -151,6 +148,15 @@ class SettingsActivity : InkPagedActivity() {
             item { wideButton(R.string.make_default, R.drawable.ic_call) { CallLauncher.requestDefaultDialer(this@SettingsActivity) } }
         }
         item { wideButton(R.string.settings_sim, R.drawable.ic_settings) { startActivity(Intent(TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)) } }
+        item {
+            val activity = this@SettingsActivity
+            InkChoiceRow(
+                activity,
+                getString(R.string.settings_call_label_size),
+                ContactLabelStore.CALL_LABEL_SCALES.map { it to (InkStyle.of(activity).textSizeSp * it).roundToInt().toString() },
+                ContactLabelStore.callLabelScale(prefs),
+            ) { scale -> ContactLabelStore.saveCallLabelScale(prefs, scale) }
+        }
         addQuickReplies()
     }
 

@@ -16,8 +16,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Always six weeks tall, so what sits under the grid stays put from month to month. */
-class MonthGrid(context: Context) : LinearLayout(context) {
+class MonthGrid(context: Context, private val fixedFirstDay: DayOfWeek? = null) : LinearLayout(context) {
     private val locale get() = resources.configuration.locales[0]
+    private val firstDay get() = fixedFirstDay ?: firstDayOfWeek(locale)
     private val cells = mutableListOf<DayCell>()
 
     val days: List<DayCell> get() = cells
@@ -30,7 +31,7 @@ class MonthGrid(context: Context) : LinearLayout(context) {
     }
 
     fun show(month: YearMonth, today: LocalDate, selected: LocalDate?, marked: Set<LocalDate> = emptySet()) {
-        val start = firstShown(month, firstDayOfWeek(locale))
+        val start = firstShown(month, firstDay)
         cells.forEachIndexed { index, cell ->
             val date = start.plusDays(index.toLong())
             cell.visibility = if (YearMonth.from(date) == month) View.VISIBLE else View.INVISIBLE
@@ -44,7 +45,7 @@ class MonthGrid(context: Context) : LinearLayout(context) {
     }
 
     private fun weekdayRow() = LinearLayout(context).apply {
-        val first = firstDayOfWeek(locale)
+        val first = firstDay
         val gap = (GAP_DP * resources.displayMetrics.density).roundToInt()
         repeat(DAYS_IN_WEEK) { index ->
             addView(InkTextView(context).apply {

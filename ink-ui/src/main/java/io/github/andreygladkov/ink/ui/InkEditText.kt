@@ -15,13 +15,19 @@ import kotlin.math.roundToInt
 class InkEditText(context: Context) : EditText(context) {
     private val style = InkStyle.of(context)
     private val density = resources.displayMetrics.density
-    private val fill = Paint().apply { isAntiAlias = false }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
     var isBordered = false
         set(value) {
             field = value
-            val padding = if (value) (FIELD_PADDING_DP * density).roundToInt() else 0
-            setPadding(padding, padding, padding, padding)
+            updatePadding()
+            invalidate()
+        }
+
+    var hasUnderline = false
+        set(value) {
+            field = value
+            updatePadding()
             invalidate()
         }
 
@@ -42,6 +48,21 @@ class InkEditText(context: Context) : EditText(context) {
         imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }
 
+    private fun updatePadding() {
+        when {
+            isBordered -> {
+                val padH = (FIELD_PADDING_H_DP * density).roundToInt()
+                val padV = (FIELD_PADDING_V_DP * density).roundToInt()
+                setPadding(padH, padV, padH, padV)
+            }
+            hasUnderline -> {
+                val padV = (UNDERLINE_PAD_V_DP * density).roundToInt()
+                setPadding(paddingLeft, padV, paddingRight, padV)
+            }
+            else -> setPadding(0, 0, 0, 0)
+        }
+    }
+
     // The system spell checker underlines words in red, and its replacement popup is a colored Material panel;
     // turning it off keeps the keyboard's own suggestion strip, which follows the input type.
     override fun isSuggestionsEnabled(): Boolean = false
@@ -52,8 +73,20 @@ class InkEditText(context: Context) : EditText(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (isBordered) drawBorder(canvas)
+        when {
+            isBordered -> drawBorder(canvas)
+            hasUnderline -> drawUnderline(canvas)
+        }
         super.onDraw(canvas)
+    }
+
+    private fun drawUnderline(canvas: Canvas) {
+        val thickness = ((if (isFocused) FOCUSED_UNDERLINE_DP else UNDERLINE_DP) * density).roundToInt().coerceAtLeast(1).toFloat()
+        val left = scrollX.toFloat()
+        val right = left + width
+        val bottom = scrollY + height.toFloat()
+        fill.color = style.foreground
+        canvas.drawRect(left, bottom - thickness, right, bottom, fill)
     }
 
     // Without a cursor the only sign of the field being typed into is a heavier frame.
@@ -72,8 +105,12 @@ class InkEditText(context: Context) : EditText(context) {
     }
 
     private companion object {
-        const val BORDER_DP = 1f
-        const val FOCUSED_BORDER_DP = 3f
-        const val FIELD_PADDING_DP = 12f
+        const val BORDER_DP = 1.5f
+        const val FOCUSED_BORDER_DP = 2.5f
+        const val UNDERLINE_DP = 1f
+        const val FOCUSED_UNDERLINE_DP = 2f
+        const val FIELD_PADDING_H_DP = 14f
+        const val FIELD_PADDING_V_DP = 12f
+        const val UNDERLINE_PAD_V_DP = 10f
     }
 }

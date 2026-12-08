@@ -34,7 +34,7 @@ class DottedDrawable(context: Context) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     private companion object {
-        const val DOT_DP = 1f
+        const val DOT_DP = 1.25f
         const val SPACING = 3
     }
 }

@@ -153,4 +153,19 @@
         <item>I\'m driving.</item>
         <item>Please text me.</item>
     </string-array>
+    <string name="label_all">All</string>
+    <string name="label_personal">Personal</string>
+    <string name="label_work">Work</string>
+    <string name="settings_contact_labels">Contact labels</string>
+    <string name="contact_labels_title">Contact labels</string>
+    <string name="contact_label_name_hint">Label name</string>
+    <string name="contact_label_add">Add label</string>
+    <string name="contact_label_delete">Delete label</string>
+    <string name="contact_label_delete_confirm">Tap again to delete</string>
+    <string name="contact_label_accounts_hint">Accounts in this label</string>
+    <string name="contact_label_empty_accounts">No accounts assigned to this label yet.</string>
+    <string name="contact_labels_no_accounts">No contact accounts found.</string>
+    <string name="settings_call_label_size">Label size on call screen</string>
+    <string name="paste">Paste</string>
+    <string name="dialer_number_hint">Phone number</string>
 </resources>

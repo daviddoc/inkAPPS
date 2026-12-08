@@ -2,6 +2,7 @@ package io.github.andreygladkov.ink.ui
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 
@@ -9,9 +10,12 @@ import android.widget.LinearLayout
 abstract class InkPagedActivity : Activity() {
     private lateinit var list: InkPagedList
     private lateinit var items: InkPagedItems
+    private lateinit var pageDots: InkPageDots
     private var shownState: Any? = null
 
     protected abstract fun headerTitle(): String
+
+    protected open fun headerActions(): List<View> = emptyList()
 
     protected abstract fun InkPagedItems.build()
 
@@ -23,10 +27,19 @@ abstract class InkPagedActivity : Activity() {
         // A page shrunk for the keyboard is laid out again with new views, and the field being typed into loses
         // focus, so the window pans to the field instead.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
-        list = InkPagedList(this, dividers = false)
+        list = InkPagedList(this, dividers = false).apply {
+            showPagerLabel = false
+        }
+        pageDots = InkPageDots(this) { delta -> list.stepPage(delta) }
+        list.onPagesChanged = { page, count -> pageDots.setPages(page, count) }
+
+        val trailing = buildList {
+            addAll(headerActions())
+            add(pageDots)
+        }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(InkHeader.of(this@InkPagedActivity, headerTitle(), ::finish))
+            addView(InkHeader.of(this@InkPagedActivity, headerTitle(), ::finish, *trailing.toTypedArray()))
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }, padForKeyboard = false)
         shownState = outsideState()

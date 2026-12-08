@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 class AppIconsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    private val icons = R.drawable::class.java.fields.filter { it.name.startsWith("ic_") && it.name != "ic_launcher_foreground" }
+    private val icons = R.drawable::class.java.fields.filter { it.name.startsWith("ic_") && !it.name.startsWith("ic_launcher_") }
 
     @Test fun everyIconRastersToTwoTonesAndIsNotEmpty() {
         assertTrue(icons.size > 10)

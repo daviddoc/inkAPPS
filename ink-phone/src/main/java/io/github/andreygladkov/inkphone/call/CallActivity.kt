@@ -17,11 +17,13 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import io.github.andreygladkov.ink.eink.InkStyle
+import io.github.andreygladkov.ink.inkPrefs
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.InkWindow
 import io.github.andreygladkov.inkphone.R
+import io.github.andreygladkov.inkphone.contacts.ContactLabelStore
 import io.github.andreygladkov.inkphone.dialer.DialPad
 import io.github.andreygladkov.inkphone.hasPermission
 import kotlin.math.roundToInt
@@ -31,6 +33,7 @@ private enum class Reply { NONE, CHOOSE, WRITE }
 class CallActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val density get() = resources.displayMetrics.density
+    private lateinit var callerLabel: InkButton
     private lateinit var status: InkTextView
     private lateinit var title: InkTextView
     private lateinit var subtitle: InkTextView
@@ -69,6 +72,19 @@ class CallActivity : Activity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         val padding = dp(PADDING_DP)
+        callerLabel = InkButton(this).apply {
+            textScale = ContactLabelStore.callLabelScale(inkPrefs())
+            isBold = true
+            isSelected = true
+            isFillRounded = true
+            isClickable = false
+            isFocusable = false
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            val padH = dp(LABEL_PAD_H_DP)
+            val padV = dp(LABEL_PAD_V_DP)
+            setPadding(padH, padV, padH, padV)
+        }
         status = InkTextView(this).apply { textScale = InkStyle.SECONDARY_SCALE }
         title = InkTextView(this).apply {
             textScale = InkStyle.DISPLAY_SCALE
@@ -80,6 +96,7 @@ class CallActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
+            addView(callerLabel, wrap().apply { bottomMargin = dp(GAP_DP) })
             addView(View(context), LinearLayout.LayoutParams(0, 0, SPACE_ABOVE_HEADER))
             listOf(status, title, subtitle, info).forEach {
                 it.gravity = Gravity.CENTER_HORIZONTAL
@@ -108,6 +125,7 @@ class CallActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        callerLabel.textScale = ContactLabelStore.callLabelScale(inkPrefs())
         answerIfAsked()
         CallManager.addListener(listener)
         render()
@@ -149,6 +167,9 @@ class CallActivity : Activity() {
             is CallScreenModel.Ended -> getString(R.string.call_ended) to model.call
             CallScreenModel.Idle -> getString(R.string.call_ended) to null
         }
+        val labelText = call?.label.orEmpty()
+        callerLabel.text = labelText
+        callerLabel.visibility = if (labelText.isEmpty()) View.GONE else View.VISIBLE
         status.text = statusText
         title.text = call?.title ?: getString(R.string.call_unknown)
         subtitle.text = call?.number?.takeIf { call.name != null }.orEmpty()
@@ -355,6 +376,8 @@ class CallActivity : Activity() {
     companion object {
         private const val REQUEST_PHONE_STATE = 44
         private const val PADDING_DP = 16f
+        private const val LABEL_PAD_H_DP = 16f
+        private const val LABEL_PAD_V_DP = 12f
         private const val SPACE_ABOVE_HEADER = 1f
         private const val SPACE_BELOW_HEADER = 2f
         private const val GAP_DP = 8f

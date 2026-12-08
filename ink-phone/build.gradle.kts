@@ -1,11 +1,5 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
-}
-
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -13,19 +7,22 @@ android {
     compileSdk = 36
 
     signingConfigs {
-        listOf("github").forEach { name ->
-            val storeFile = localProperties.getProperty("signing.$name.storeFile") ?: return@forEach
-            create(name) {
-                this.storeFile = file(storeFile)
-                storePassword = localProperties.getProperty("signing.$name.storePassword")
-                keyAlias = localProperties.getProperty("signing.$name.keyAlias")
-                keyPassword = localProperties.getProperty("signing.$name.keyPassword")
-            }
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        create("release") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
     defaultConfig {
-        applicationId = "io.github.andreygladkov.inkphone"
+        applicationId = "com.aistudio.inkphone.kmpzq"
         minSdk = 30
         targetSdk = 36
         versionCode = 9
@@ -34,17 +31,17 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("github")
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
     }
 
     androidResources {
-        localeFilters += listOf("en", "ru")
+        localeFilters += listOf("en", "ru", "es")
     }
 
     compileOptions {
@@ -68,10 +65,6 @@ android {
     lint {
         abortOnError = true
     }
-}
-
-base {
-    archivesName.set("InkPhone-${android.defaultConfig.versionName}")
 }
 
 dependencies {

@@ -79,7 +79,7 @@ open class InkButton @JvmOverloads constructor(
 
     private val haptics by lazy { Haptics.of(context) }
     private val density = resources.displayMetrics.density
-    private val fill = Paint().apply { isAntiAlias = false }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shape = Path()
     private val cornerRadii = FloatArray(8)
     private val borderPx = (InkStyle.LINE_DP * density).roundToInt().coerceAtLeast(1)

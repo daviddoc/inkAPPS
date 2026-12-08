@@ -14,7 +14,8 @@ class ContactListTest {
         hasPhone: Boolean = true,
         digits: List<String> = emptyList(),
         accounts: Set<AccountRef> = setOf(google),
-    ) = ContactSummary(id, "key$id", name, alternative, false, hasPhone, digits, accounts)
+        searchFields: List<String> = emptyList(),
+    ) = ContactSummary(id, "key$id", name, alternative, false, hasPhone, digits, accounts, searchFields)
 
     private fun names(entries: List<ContactEntry>) = entries.map { it.displayName }
 
@@ -84,6 +85,36 @@ class ContactListTest {
         assertEquals(listOf("Анна"), names(ContactList.search(list, "+7 701 123")))
         assertEquals(listOf("Борис 2"), names(ContactList.search(list, "борис 2")))
         assertEquals(emptyList(), names(ContactList.search(list, "анна 7701")))
+    }
+
+    @Test fun searchMatchesAllContactFields() {
+        val list = ContactList.build(
+            listOf(
+                contact(
+                    1,
+                    "Laura Gómez",
+                    searchFields = listOf(
+                        "lgomez@constmartinez.es",
+                        "Construcciones Norte",
+                        "Arquitecta Jefe",
+                        "Calle Mayor 25, Valladolid",
+                        "Recomendada por Carlos",
+                    ),
+                ),
+                contact(
+                    2,
+                    "Pedro Ruiz",
+                    searchFields = listOf("pruiz@taller.es", "Mecánico", "Urgencias coche"),
+                ),
+            ),
+            ContactListOptions(),
+        )
+        assertEquals(listOf("Laura Gómez"), names(ContactList.search(list, "arquitecta")))
+        assertEquals(listOf("Laura Gómez"), names(ContactList.search(list, "valladolid")))
+        assertEquals(listOf("Laura Gómez"), names(ContactList.search(list, "martinez")))
+        assertEquals(listOf("Laura Gómez"), names(ContactList.search(list, "laura carlos")))
+        assertEquals(listOf("Pedro Ruiz"), names(ContactList.search(list, "mecanico")))
+        assertEquals(listOf("Pedro Ruiz"), names(ContactList.search(list, "urgencias")))
     }
 
     @Test fun accountRefRoundTrip() {

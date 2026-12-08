@@ -14,6 +14,7 @@ data class CallSnapshot(
     val canMerge: Boolean = false,
     val isConference: Boolean = false,
     val canRespondViaText: Boolean = false,
+    val label: String? = null,
 ) {
     val title: String? get() = name ?: number
 }

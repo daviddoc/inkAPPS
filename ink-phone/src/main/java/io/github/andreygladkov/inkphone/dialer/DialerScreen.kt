@@ -2,6 +2,8 @@ package io.github.andreygladkov.inkphone.dialer
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Resources
@@ -10,13 +12,21 @@ import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.text.TextUtils
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Space
 import androidx.core.content.edit
 import io.github.andreygladkov.ink.eink.InkStyle
+import io.github.andreygladkov.ink.eink.StemFit
 import io.github.andreygladkov.ink.inkPrefs
 import io.github.andreygladkov.ink.ui.DottedDrawable
 import io.github.andreygladkov.ink.ui.InkButton
@@ -40,21 +50,64 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
     private val number = StringBuilder()
     private var contacts: List<ContactEntry> = emptyList()
     private var tones: ToneGenerator? = null
+    private var syncing = false
 
-    private val numberView = InkTextView(activity).apply {
-        textScale = numberScale(activity.inkPrefs())
-        isBold = true
+    private val numberView = DialerInput(activity).apply {
+        val style = InkStyle.of(activity)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, style.textSizeSp * numberScale(activity.inkPrefs()))
+        paint.isAntiAlias = false
+        typeface = StemFit.typeface(textSize, maxOf(style.weight, InkStyle.BOLD_WEIGHT))
+        setTextColor(style.foreground)
+        setHintTextColor(style.foreground)
+        background = null
+        includeFontPadding = false
         gravity = Gravity.CENTER
         isSingleLine = true
-        ellipsize = TextUtils.TruncateAt.START
+        maxLines = 1
+        minHeight = dp(InkButton.MIN_HEIGHT_DP)
+        isFocusable = true
+        isFocusableInTouchMode = true
+        isLongClickable = true
+        isCursorVisible = false
+        inputType = InputType.TYPE_CLASS_PHONE
+        imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        contentDescription = context.getString(R.string.dialer_number_hint)
+        setOnEditorActionListener { _, actionId, event ->
+            val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
+                actionId == EditorInfo.IME_ACTION_GO ||
+                actionId == EditorInfo.IME_ACTION_SEND ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            if (isDone) {
+                hideKeyboard()
+                true
+            } else {
+                false
+            }
+        }
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (syncing) return
+                number.setLength(0)
+                number.append(s?.toString().orEmpty())
+                updateAfterNumberChange()
+            }
+        })
+    }
+    private val pasteButton = InkButton(activity).apply {
+        icon = R.drawable.ic_paste
+        contentDescription = context.getString(R.string.paste)
+        isBordered = false
+        setOnClickListener { pasteFromClipboard(replaceWhenUnfocused = true) }
     }
     private val backspace = InkButton(activity).apply {
         icon = R.drawable.ic_backspace
         contentDescription = context.getString(R.string.delete)
         isBordered = false
-        setOnClickListener { edit { if (it.isNotEmpty()) it.deleteCharAt(it.lastIndex) } }
+        setOnClickListener { deleteAtCursor() }
         setOnLongClickListener {
-            edit { it.clear() }
+            setNumber("")
             true
         }
     }
@@ -81,6 +134,9 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
     init {
         orientation = VERTICAL
+        isFocusable = true
+        isFocusableInTouchMode = true
+        descendantFocusability = FOCUS_BEFORE_DESCENDANTS
         val gap = dp(GAP_DP)
         setPadding(gap, gap, gap, gap * 2)
         addView(banner, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -90,7 +146,7 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
         addView(LinearLayout(activity).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Space(activity), LayoutParams(backspace.minWidth, 0))
+            addView(pasteButton)
             addView(numberView, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(backspace)
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(GAP_DP) })
@@ -100,8 +156,18 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
             icon = R.drawable.ic_call
             iconPosition = InkButton.IconPosition.START
             iconSizeDp = CALL_ICON_DP
-            setOnClickListener { if (number.isNotEmpty()) CallLauncher.call(activity, number.toString()) }
+            setOnClickListener {
+                if (number.isNotEmpty()) {
+                    hideKeyboard()
+                    CallLauncher.call(activity, number.toString())
+                }
+            }
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+        setOnApplyWindowInsetsListener { _, insets ->
+            val imeVisible = insets.isVisible(WindowInsets.Type.ime())
+            dialPad.visibility = if (imeVisible) GONE else VISIBLE
+            insets
+        }
         updateKeypadLetters()
         render()
     }
@@ -113,6 +179,7 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        hideKeyboard()
         tones?.release()
         tones = null
     }
@@ -121,9 +188,10 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
     override fun onPermissionsResult() = refresh()
 
-    fun setNumber(value: String) = edit {
-        it.clear()
-        it.append(value)
+    fun setNumber(value: String) {
+        number.setLength(0)
+        number.append(value)
+        render(cursor = number.length)
     }
 
     private fun refresh() {
@@ -152,7 +220,7 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
     private fun keypadListener() = object : DialPad.Listener {
         override fun onKeyDown(key: Char) {
             playTone(key)
-            edit { it.append(key) }
+            insertText(key.toString())
         }
 
         override fun onKeyUp(key: Char) {
@@ -161,12 +229,12 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
         override fun onKeyLongPress(key: Char): Boolean = when (key) {
             '0' -> {
-                edit { it.setCharAt(it.lastIndex, '+') }
+                replaceLastTypedWithPlus()
                 true
             }
             '1' -> {
                 if (number.toString() == "1") {
-                    edit { it.clear() }
+                    setNumber("")
                     CallLauncher.callVoicemail(activity)
                 }
                 true
@@ -181,7 +249,7 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
     private fun speedDial(key: Char) {
         val assigned = SpeedDial(activity.inkPrefs()).numberFor(key)
-        edit { it.clear() }
+        setNumber("")
         if (assigned != null) {
             CallLauncher.call(activity, assigned)
         } else {
@@ -194,13 +262,87 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
         }
     }
 
-    private fun edit(change: (StringBuilder) -> Unit) {
-        change(number)
-        render()
+    private fun insertText(text: String) {
+        if (text.isEmpty()) return
+        val (start, end) = activeSelection()
+        number.replace(start, end, text)
+        render(cursor = start + text.length)
     }
 
-    private fun render() {
-        numberView.text = number.ifEmpty { "" }
+    private fun replaceLastTypedWithPlus() {
+        if (number.isEmpty()) return
+        val (start, end) = activeSelection()
+        val index = (if (start == end) start - 1 else start).coerceIn(0, number.lastIndex)
+        number.setCharAt(index, '+')
+        render(cursor = index + 1)
+    }
+
+    private fun deleteAtCursor() {
+        if (number.isEmpty()) return
+        val (start, end) = activeSelection()
+        val nextCursor = when {
+            start != end -> {
+                number.delete(start, end)
+                start
+            }
+            start > 0 -> {
+                number.deleteCharAt(start - 1)
+                start - 1
+            }
+            else -> 0
+        }
+        render(cursor = nextCursor)
+    }
+
+    private fun activeSelection(): Pair<Int, Int> {
+        val len = number.length
+        if (!numberView.hasFocus()) return len to len
+        val rawStart = numberView.selectionStart
+        val rawEnd = numberView.selectionEnd
+        if (rawStart < 0 || rawEnd < 0) return len to len
+        val start = minOf(rawStart, rawEnd).coerceIn(0, len)
+        val end = maxOf(rawStart, rawEnd).coerceIn(0, len)
+        return start to end
+    }
+
+    private fun pasteFromClipboard(replaceWhenUnfocused: Boolean): Boolean {
+        val clipText = readClipboardText() ?: return false
+        val cleaned = sanitizeDialInput(clipText)
+        if (cleaned.isEmpty()) return false
+        if (replaceWhenUnfocused && !numberView.hasFocus()) {
+            setNumber(cleaned)
+        } else {
+            insertText(cleaned)
+        }
+        return true
+    }
+
+    private fun readClipboardText(): CharSequence? = runCatching {
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = clipboard.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        clip.getItemAt(0).coerceToText(activity)
+    }.getOrNull()
+
+    private fun hideKeyboard() {
+        numberView.clearFocus()
+        runCatching {
+            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(windowToken, 0)
+        }
+    }
+
+    private fun render(cursor: Int = number.length) {
+        val text = number.toString()
+        syncing = true
+        numberView.setText(text)
+        val clamped = cursor.coerceIn(0, text.length)
+        if (numberView.hasFocus()) numberView.setSelection(clamped)
+        syncing = false
+        updateAfterNumberChange()
+    }
+
+    private fun updateAfterNumberChange() {
         backspace.visibility = if (number.isEmpty()) INVISIBLE else VISIBLE
         renderSuggestions()
     }
@@ -213,7 +355,15 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
             return
         }
         var used = 0
-        T9.suggest(number.toString(), contacts).take(MAX_SUGGESTIONS).forEachIndexed { index, suggestion ->
+        val query = number.toString()
+        val matched = if (query.any(Char::isLetter)) {
+            ContactList.search(contacts, query).mapNotNull { entry ->
+                entry.contact.numbers.firstOrNull()?.let { Suggestion(entry, it) }
+            }
+        } else {
+            T9.suggest(query, contacts)
+        }
+        matched.take(MAX_SUGGESTIONS).forEachIndexed { index, suggestion ->
             val divider = if (index > 0) View(activity).apply { background = DottedDrawable(context) } else null
             val row = suggestionRow(suggestion)
             row.measure(
@@ -247,11 +397,31 @@ class DialerScreen(private val activity: Activity) : LinearLayout(activity), Tab
 
     private fun dp(value: Float) = (value * density).roundToInt()
 
+    private inner class DialerInput(context: Context) : EditText(context) {
+        override fun isSuggestionsEnabled(): Boolean = false
+
+        override fun onTextContextMenuItem(id: Int): Boolean {
+            if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
+                if (pasteFromClipboard(replaceWhenUnfocused = false)) return true
+            }
+            return super.onTextContextMenuItem(id)
+        }
+    }
+
     companion object {
         const val PREF_NUMBER_SCALE = "dialer_number_scale"
         const val DEFAULT_NUMBER_SCALE = InkStyle.DISPLAY_SCALE
         val NUMBER_SCALES = listOf(DEFAULT_NUMBER_SCALE, 1.75f, 2f)
         private const val LEGACY_PREF_NUMBER_SIZE_SP = "dialer_number_size_sp"
+
+        fun sanitizeDialInput(raw: CharSequence): String = buildString {
+            for (ch in raw) {
+                when {
+                    ch in '0'..'9' || ch in "+*#,;-()" -> append(ch)
+                    ch.isWhitespace() || ch == '.' -> if (isNotEmpty() && last() != ' ') append(' ')
+                }
+            }
+        }.trim()
 
         fun numberScale(prefs: SharedPreferences): Float {
             if (prefs.contains(PREF_NUMBER_SCALE)) return prefs.getFloat(PREF_NUMBER_SCALE, DEFAULT_NUMBER_SCALE)

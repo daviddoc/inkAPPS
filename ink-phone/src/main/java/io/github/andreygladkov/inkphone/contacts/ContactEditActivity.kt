@@ -108,8 +108,11 @@ class ContactEditActivity : Activity() {
         body.removeAllViews()
         InkHeader.setTitle(header, getString(if (contact == null) R.string.contact_new else R.string.contact_edit))
         if (contact == null) {
+            val preferred = intent.getStringExtra(EXTRA_ACCOUNT)?.let(AccountRef::decode)
             val remembered = inkPrefs().getString(ContactWriter.PREF_DEFAULT_ACCOUNT, null)?.let(AccountRef::decode)
-            account = remembered?.takeIf { it in accounts } ?: accounts.first()
+            account = preferred?.takeIf { it in accounts }
+                ?: remembered?.takeIf { it in accounts }
+                ?: accounts.first()
             val labels = AccountLabels(this)
             body.addSection(getString(R.string.contact_account))
             accounts.forEach { option ->
@@ -301,6 +304,7 @@ class ContactEditActivity : Activity() {
         const val RESULT_DELETED = RESULT_FIRST_USER
         private const val EXTRA_CONTACT_ID = "contact_id"
         private const val EXTRA_NUMBER = "number"
+        private const val EXTRA_ACCOUNT = "account"
         private const val MISSING = -2L
         private const val ACCOUNT_TAG = "account"
         private const val REQUEST_PERMISSIONS = 51
@@ -311,8 +315,10 @@ class ContactEditActivity : Activity() {
         private const val ICON_DP = 20f
         private val loader = Executors.newSingleThreadExecutor()
 
-        fun intentForNew(context: Context, number: String? = null): Intent =
-            Intent(context, ContactEditActivity::class.java).putExtra(EXTRA_NUMBER, number)
+        fun intentForNew(context: Context, number: String? = null, preferredAccount: AccountRef? = null): Intent =
+            Intent(context, ContactEditActivity::class.java)
+                .putExtra(EXTRA_NUMBER, number)
+                .apply { preferredAccount?.let { putExtra(EXTRA_ACCOUNT, it.encode()) } }
 
         fun intentForEdit(context: Context, contactId: Long): Intent =
             Intent(context, ContactEditActivity::class.java).putExtra(EXTRA_CONTACT_ID, contactId)

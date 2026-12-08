@@ -40,7 +40,7 @@ object InkSettings {
     ) { radius -> restyle(activity) { putFloat(InkStyle.PREF_CORNER_RADIUS_DP, radius) } }
 
     fun colors(activity: Activity): View = InkChoiceRow(activity, activity.getString(R.string.settings_colors),
-        listOf(false to activity.getString(R.string.colors_black_on_white), true to activity.getString(R.string.colors_white_on_black)),
+        listOf(true to activity.getString(R.string.colors_white_on_black), false to activity.getString(R.string.colors_black_on_white)),
         InkStyle.of(activity).inverted,
     ) { inverted -> restyle(activity) { putBoolean(InkStyle.PREF_INVERTED, inverted) } }
 
@@ -48,23 +48,73 @@ object InkSettings {
         activity.inkPrefs().edit { putBoolean(InkTabBar.PREF_LABELS, labels) }
     }
 
-    fun onOff(activity: Activity, title: Int, current: Boolean, onChange: (Boolean) -> Unit): View = InkChoiceRow(activity, activity.getString(title),
-        listOf(true to activity.getString(R.string.on), false to activity.getString(R.string.off)), current, onChoose = onChange)
+    fun onOff(activity: Activity, title: Int, current: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit): View =
+        InkSwitchRow(activity, activity.getString(title), current, subtitle, onChange)
 
-    /** A full-width row that opens something or makes a choice of its own, set off from the row above. */
-    fun rowButton(context: Context, label: String, onClick: () -> Unit) = InkButton(context).apply {
+    /** A clean borderless full-width setting row with generous breathing room, matching the launcher settings hub. */
+    fun rowButton(context: Context, label: CharSequence, onClick: () -> Unit) = InkButton(context).apply {
         text = label
+        isBordered = false
+        isFillRounded = true
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        val density = context.resources.displayMetrics.density
+        val padV = (ROW_PAD_V_DP * density).roundToInt()
+        setPadding(0, padV, 0, padV)
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = (ROW_GAP_DP * context.resources.displayMetrics.density).roundToInt()
+            topMargin = (ROW_GAP_DP * density).roundToInt()
+        }
+    }
+
+    /** Airy borderless row with Title (+ optional subtitle) on the left and a crisp right-aligned value. */
+    fun valueRow(
+        context: Context,
+        title: CharSequence,
+        value: CharSequence,
+        subtitle: CharSequence? = null,
+        onClick: (() -> Unit)? = null,
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val density = context.resources.displayMetrics.density
+        val padV = (ROW_PAD_V_DP * density).roundToInt()
+        minimumHeight = (InkButton.MIN_HEIGHT_DP * density).roundToInt()
+        setPadding(0, padV, 0, padV)
+
+        val left = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(InkTextView(context).apply { text = title })
+            if (!subtitle.isNullOrBlank()) {
+                addView(InkTextView(context).apply {
+                    text = subtitle
+                    textScale = InkStyle.SECONDARY_SCALE
+                    setPadding(0, (3f * density).roundToInt(), 0, 0)
+                })
+            }
+        }
+        addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = (16f * density).roundToInt()
+        })
+        addView(InkTextView(context).apply {
+            text = value
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        })
+        if (onClick != null) {
+            isClickable = true
+            isFocusable = true
+            val haptics = Haptics.of(context)
+            setOnClickListener {
+                haptics.perform(HapticChannel.BUTTONS)
+                onClick()
+            }
         }
     }
 
     fun hint(context: Context, text: String) = InkTextView(context).apply {
         this.text = text
         textScale = InkStyle.SECONDARY_SCALE
-        setPadding(0, (ROW_GAP_DP * context.resources.displayMetrics.density).roundToInt(), 0, 0)
+        val density = context.resources.displayMetrics.density
+        setPadding(0, (ROW_GAP_DP * density).roundToInt(), 0, (ROW_GAP_DP * density).roundToInt())
     }
 
     fun addHaptics(activity: Activity, items: InkPagedItems, channels: List<Pair<HapticChannel, String>>) {
@@ -116,5 +166,6 @@ object InkSettings {
         activity.recreate()
     }
 
-    private const val ROW_GAP_DP = 8f
+    private const val ROW_GAP_DP = 4f
+    private const val ROW_PAD_V_DP = 12f
 }

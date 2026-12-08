@@ -1,3 +1,11 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -6,14 +14,9 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ink"
-include(":ink-ui")
-include(":ink-phone")
-include(":ink-messages")
-include(":ink-clock")
-include(":ink-calculator")
-include(":ink-launcher")
-include(":ink-weather")
-include(":ink-gallery")
-include(":ink-tasks")
-include(":ink-calendar")
+rootProject.name = "Ink Calendar"
+
+include(
+    ":app",
+    ":ink-ui",
+)

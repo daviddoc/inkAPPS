@@ -73,8 +73,6 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(settingsButton(activity))
         })
-        addView(View(activity).apply { setBackgroundColor(InkStyle.of(activity).foreground) },
-            LayoutParams(LayoutParams.MATCH_PARENT, dp(InkStyle.LINE_DP).coerceAtLeast(1)))
         addView(FrameLayout(activity).apply {
             addView(list)
             addView(state)

@@ -37,6 +37,12 @@ class InkPagedList(
     }
 
     var onPageShown: ((firstPosition: Int) -> Unit)? = null
+    var onPagesChanged: ((page: Int, pageCount: Int) -> Unit)? = null
+    var showPagerLabel: Boolean = true
+        set(value) {
+            field = value
+            label.visibility = if (value) VISIBLE else GONE
+        }
 
     private val dividerInsetPx = (InkButton.PADDING_DP * resources.displayMetrics.density).roundToInt()
     private val scrolls = context.inkPrefs().getBoolean(PREF_SCROLL, false)
@@ -208,6 +214,11 @@ class InkPagedList(
         if (repaginate(forcedStart = position)) showPageOf(position)
     }
 
+    fun stepPage(delta: Int) {
+        if (scrollList != null) return
+        flip(page + if (anchorEnd) -delta else delta)
+    }
+
     private fun flip(index: Int) {
         val before = page
         showPage(index)
@@ -239,7 +250,11 @@ class InkPagedList(
         val hasLast = page < current.knownPages - 1
         prev.visibility = if (if (anchorEnd) hasLast else hasFirst) VISIBLE else INVISIBLE
         next.visibility = if (if (anchorEnd) hasFirst else hasLast) VISIBLE else INVISIBLE
+        val displayPage = if (anchorEnd) (current.knownPages - 1 - page).coerceAtLeast(0) else page
+        val total = if (count == 0) 1 else current.knownPages
+        onPagesChanged?.invoke(displayPage, total)
         label.text = when {
+            !showPagerLabel -> ""
             count == 0 -> ""
             anchorEnd && !current.isComplete -> ""
             anchorEnd -> context.getString(R.string.page_of, current.knownPages - page, current.knownPages)

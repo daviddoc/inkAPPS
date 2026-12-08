@@ -8,7 +8,14 @@ class ContactEntry(val contact: ContactSummary, val displayName: String) {
     val letter: String = ContactList.letter(displayName)
     internal val bucket: Int = ContactList.bucket(displayName)
     internal val searchTokens: List<String> by lazy {
-        (ContactList.tokens(contact.name) + ContactList.tokens(contact.nameAlternative)).distinct()
+        buildList {
+            addAll(ContactList.tokens(contact.name))
+            addAll(ContactList.tokens(contact.nameAlternative))
+            contact.searchFields.forEach { addAll(ContactList.tokens(it)) }
+        }.distinct()
+    }
+    internal val normalizedFields: List<String> by lazy {
+        contact.searchFields.map(ContactList::normalize).filter { it.isNotEmpty() }
     }
 }
 
@@ -23,6 +30,7 @@ object ContactList {
         return contacts.asSequence()
             .filter { !options.onlyWithPhone || it.hasPhone }
             .filter { it.accounts.isEmpty() || !options.hiddenAccounts.containsAll(it.accounts) }
+            .filter { options.requiredAccounts == null || it.accounts.any { account -> account in options.requiredAccounts } }
             .map { ContactEntry(it, displayName(it, options.nameOrder)) }
             .sortedWith(compareBy<ContactEntry> { it.bucket }.thenComparator { a, b -> collator.compare(a.displayName, b.displayName) })
             .toList()
@@ -31,7 +39,13 @@ object ContactList {
     fun search(entries: List<ContactEntry>, query: String): List<ContactEntry> {
         val search = SearchQuery(query)
         if (search.isEmpty) return entries
-        return entries.filter { search.matches(it.searchTokens, it.contact.numberDigits) }
+        return entries.filter { entry ->
+            search.matches(entry.searchTokens, entry.contact.numberDigits) ||
+                (entry.normalizedFields.isNotEmpty() && search.tokens.all { token ->
+                    entry.searchTokens.any { it.startsWith(token) } ||
+                        entry.normalizedFields.any { it.contains(token) }
+                })
+        }
     }
 
     fun letters(entries: List<ContactEntry>): List<String> = entries.map { it.letter }.distinct()
@@ -61,4 +75,7 @@ object ContactList {
     }
 
     internal fun tokens(text: String): List<String> = SearchQuery.tokens(text)
+
+    internal fun normalize(text: String): String =
+        SearchQuery.stripMarks(text.lowercase(Locale.ROOT).replace('ё', 'е'))
 }

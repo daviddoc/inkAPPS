@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
 import io.github.andreygladkov.ink.R
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -24,7 +25,8 @@ class InkDateActivity : Activity() {
         today = LocalDate.ofEpochDay(intent.getLongExtra(EXTRA_TODAY, LocalDate.now().toEpochDay()))
         selected = chosen(intent)
         month = YearMonth.from(selected ?: today)
-        grid = MonthGrid(this).apply { onDay = ::choose }
+        val firstDay = intent.getIntExtra(EXTRA_FIRST_DAY, 0).takeIf { it in 1..7 }?.let(DayOfWeek::of)
+        grid = MonthGrid(this, firstDay).apply { onDay = ::choose }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(InkHeader.of(this@InkDateActivity, intent.getStringExtra(EXTRA_TITLE).orEmpty(), ::finish))
@@ -66,12 +68,16 @@ class InkDateActivity : Activity() {
         private const val EXTRA_DATE = "date"
         private const val EXTRA_TODAY = "today"
         private const val EXTRA_TITLE = "title"
+        private const val EXTRA_FIRST_DAY = "first_day"
 
-        fun intent(context: Context, title: String, date: LocalDate?, today: LocalDate): Intent =
+        fun intent(context: Context, title: String, date: LocalDate?, today: LocalDate, firstDay: DayOfWeek? = null): Intent =
             Intent(context, InkDateActivity::class.java)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_TODAY, today.toEpochDay())
-                .apply { date?.let { putExtra(EXTRA_DATE, it.toEpochDay()) } }
+                .apply {
+                    date?.let { putExtra(EXTRA_DATE, it.toEpochDay()) }
+                    firstDay?.let { putExtra(EXTRA_FIRST_DAY, it.value) }
+                }
 
         fun chosen(data: Intent?): LocalDate? = data?.takeIf { it.hasExtra(EXTRA_DATE) }?.let { LocalDate.ofEpochDay(it.getLongExtra(EXTRA_DATE, 0)) }
     }

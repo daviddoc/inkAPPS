@@ -67,7 +67,7 @@ class InkPagedItems(private val context: Context) : InkPagedList.Adapter {
     private fun dp(value: Float) = (value * context.resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val PADDING_DP = 16f
+        const val PADDING_DP = 20f
         const val PARAGRAPH_GAP_DP = 8f
     }
 }

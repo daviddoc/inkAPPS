@@ -11,8 +11,11 @@ import android.telecom.VideoProfile
 
 // No locking: Telecom delivers InCallService callbacks on the main thread and the UI calls in from it as well.
 object CallManager {
+    data class CallerInfo(val name: String?, val label: String?)
+
     private val calls = LinkedHashMap<Call, String>()
-    private val names = HashMap<String, String>()
+    private val callers = HashMap<String, CallerInfo>()
+    private val resolving = HashSet<String>()
     private val listeners = LinkedHashSet<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
     private var service: InCallService? = null
@@ -21,11 +24,15 @@ object CallManager {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = changed(call)
-        override fun onDetailsChanged(call: Call, details: Call.Details) = changed(call)
+        override fun onDetailsChanged(call: Call, details: Call.Details) {
+            resolveName(call)
+            changed(call)
+        }
         override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) = notifyListeners()
     }
 
     var nameResolver: (String) -> String? = { null }
+    var callerResolver: ((String) -> CallerInfo?)? = null
 
     val hasCalls: Boolean get() = calls.isNotEmpty()
 
@@ -57,8 +64,11 @@ object CallManager {
         lastEnded = snapshot(call).copy(phase = CallPhase.DISCONNECTED)
         call.unregisterCallback(callback)
         calls.remove(call)
-        // Names are looked up again for the next calls, so a number saved in between gets its name.
-        if (calls.isEmpty()) names.clear()
+        // Names and labels are looked up again for the next calls, so a number saved in between gets its info.
+        if (calls.isEmpty()) {
+            callers.clear()
+            resolving.clear()
+        }
         notifyListeners()
     }
 
@@ -142,12 +152,21 @@ object CallManager {
 
     private fun resolveName(call: Call) {
         val number = numberOf(call) ?: return
-        if (number in names) return
+        if (number in callers || !resolving.add(number)) return
+        val customResolver = callerResolver
+        val fallbackResolver = nameResolver
         Thread {
-            val name = runCatching { nameResolver(number) }.getOrNull() ?: return@Thread
+            val info = if (customResolver != null) {
+                runCatching { customResolver(number) }.getOrNull()
+            } else {
+                runCatching { fallbackResolver(number) }.getOrNull()?.let { CallerInfo(it, null) }
+            }
             main.post {
-                names[number] = name
-                notifyListeners()
+                resolving.remove(number)
+                if (info != null) {
+                    callers[number] = info
+                    notifyListeners()
+                }
             }
         }.start()
     }
@@ -155,16 +174,18 @@ object CallManager {
     private fun snapshot(call: Call): CallSnapshot {
         val details = call.details
         val number = numberOf(call)
+        val info = number?.let { callers[it] }
         return CallSnapshot(
             id = calls[call] ?: "",
             number = number,
-            name = number?.let { names[it] } ?: details.callerDisplayName?.takeIf { it.isNotBlank() },
+            name = info?.name?.takeIf { it.isNotBlank() } ?: details.callerDisplayName?.takeIf { it.isNotBlank() },
             phase = phaseOf(call),
             connectedAtMillis = details.connectTimeMillis.takeIf { it > 0 },
             canHold = details.can(Call.Details.CAPABILITY_HOLD) || details.can(Call.Details.CAPABILITY_SUPPORT_HOLD),
             canMerge = details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || call.conferenceableCalls.isNotEmpty(),
             isConference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
             canRespondViaText = details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+            label = info?.label?.takeIf { it.isNotBlank() },
         )
     }
 

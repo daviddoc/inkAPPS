@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.provider.ContactsContract
 import android.view.MotionEvent
 import android.view.View
+import android.widget.EditText
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import io.github.andreygladkov.ink.A9_QUALIFIERS
@@ -149,7 +150,7 @@ class DialerScreenTest {
             context.inkPrefs().edit { putFloat(InkStyle.PREF_TEXT_SIZE_SP, size) }
             val root = contentRoot(Robolectric.buildActivity(MainActivity::class.java).setup().get())
             val digit = key(root, '5').textSize * InkStyle.TITLE_SCALE
-            val dialed = root.find<InkTextView>().first { it.isSingleLine() }.textSize
+            val dialed = root.find<EditText>().first().textSize
             assertTrue(dialed > digit, "text size $size: number $dialed, key digit $digit")
         }
     }
@@ -182,7 +183,5 @@ class DialerScreenTest {
     private fun suggestions(root: View) = root.find<InkButton>().filter { it.isShown && it.contentDescription == null }
         .map { it.text.toString() }.filter { "\n+" in it }
 
-    private fun number(root: View) = root.find<InkTextView>().first { it.isSingleLine() }.text.toString()
-
-    private fun InkTextView.isSingleLine() = maxLines == 1 && this !is InkButton
+    private fun number(root: View) = root.find<EditText>().first().text.toString()
 }

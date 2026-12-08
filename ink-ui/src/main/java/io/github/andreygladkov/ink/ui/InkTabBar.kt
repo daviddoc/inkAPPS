@@ -21,11 +21,12 @@ class InkTabBar<T : InkTab>(
     private val onSelect: (T) -> Unit,
 ) : LinearLayout(context) {
     private val inkStyle = InkStyle.of(context)
+    private val density = resources.displayMetrics.density
     private val line = Paint().apply {
         isAntiAlias = false
         color = inkStyle.foreground
     }
-    private val linePx = (InkStyle.LINE_DP * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+    private val linePx = (HAIRLINE_DP * density).roundToInt().coerceAtLeast(1)
     private val buttons = tabs.associateWith { tab ->
         InkButton(context).apply {
             paddingDp = TAB_PADDING_DP
@@ -34,12 +35,13 @@ class InkTabBar<T : InkTab>(
             if (showLabels) {
                 setText(tab.title)
                 maxLines = 1
-                val padding = (LABEL_PADDING_DP * resources.displayMetrics.density).roundToInt()
+                val padding = (LABEL_PADDING_DP * density).roundToInt()
                 setPadding(padding, paddingTop, padding, paddingBottom)
             } else {
                 contentDescription = context.getString(tab.title)
             }
             isBordered = false
+            isFillRounded = true
             setOnClickListener { select(tab, afterRedraw = true) }
         }
     }
@@ -52,8 +54,15 @@ class InkTabBar<T : InkTab>(
     init {
         orientation = HORIZONTAL
         setWillNotDraw(false)
-        setPadding(0, linePx, 0, 0)
-        buttons.values.forEach { addView(it, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }
+        val padH = (BAR_PAD_H_DP * density).roundToInt()
+        val padV = (BAR_PAD_V_DP * density).roundToInt()
+        setPadding(padH, linePx + padV, padH, padV)
+        val gap = (TAB_GAP_DP * density).roundToInt()
+        buttons.values.forEachIndexed { index, button ->
+            addView(button, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (index > 0) marginStart = gap
+            })
+        }
     }
 
     fun setBadge(tab: T, count: Int) {
@@ -63,7 +72,11 @@ class InkTabBar<T : InkTab>(
     fun select(tab: T, afterRedraw: Boolean = false) {
         if (tab == selected) return
         selected = tab
-        buttons.forEach { (t, button) -> button.isSelected = t == tab }
+        buttons.forEach { (t, button) ->
+            val active = t == tab
+            button.isSelected = active
+            button.isBold = active
+        }
         // The animation callback runs before this frame's traversal and the post after it, so the new
         // selection reaches the panel before the tab's content is built.
         if (afterRedraw) postOnAnimation { post { if (selected == tab) onSelect(tab) } } else onSelect(tab)
@@ -87,8 +100,12 @@ class InkTabBar<T : InkTab>(
 
     companion object {
         const val PREF_LABELS = "tab_labels"
+        private const val HAIRLINE_DP = 1f
+        private const val BAR_PAD_H_DP = 8f
+        private const val BAR_PAD_V_DP = 4f
+        private const val TAB_GAP_DP = 4f
         private const val LABEL_PADDING_DP = 4f
         private const val TAB_PADDING_DP = 8f
-        private const val TAB_ICON_DP = 24f
+        private const val TAB_ICON_DP = 22f
     }
 }

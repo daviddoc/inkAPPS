@@ -149,4 +149,19 @@
         <item>Я за рулём.</item>
         <item>Напишите, пожалуйста, SMS.</item>
     </string-array>
+    <string name="label_all">Все</string>
+    <string name="label_personal">Личные</string>
+    <string name="label_work">Работа</string>
+    <string name="settings_contact_labels">Метки контактов</string>
+    <string name="contact_labels_title">Метки контактов</string>
+    <string name="contact_label_name_hint">Название метки</string>
+    <string name="contact_label_add">Добавить метку</string>
+    <string name="contact_label_delete">Удалить метку</string>
+    <string name="contact_label_delete_confirm">Нажмите ещё раз, чтобы удалить</string>
+    <string name="contact_label_accounts_hint">Аккаунты в этой метке</string>
+    <string name="contact_label_empty_accounts">К этой метке ещё не привязаны аккаунты.</string>
+    <string name="contact_labels_no_accounts">Аккаунты контактов не найдены.</string>
+    <string name="settings_call_label_size">Размер метки на экране вызова</string>
+    <string name="paste">Вставить</string>
+    <string name="dialer_number_hint">Номер телефона</string>
 </resources>

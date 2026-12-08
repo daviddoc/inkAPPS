@@ -129,6 +129,24 @@ class ContactCardActivity : Activity() {
             return
         }
         InkHeader.setTitle(header, details.name)
+        val labelText = ContactLabelStore.labelTextFor(this, details.accounts.toSet())
+        if (labelText != null) {
+            body.addView(InkButton(this).apply {
+                text = labelText
+                textScale = InkStyle.SECONDARY_SCALE
+                isBold = true
+                isSelected = true
+                isFillRounded = true
+                isClickable = false
+                isFocusable = false
+                minHeight = 0
+                val padH = dp(12f)
+                val padV = dp(4f)
+                setPadding(padH, padV, padH, padV)
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(ROW_GAP_DP * 2)
+            })
+        }
         body.addView(actions(details))
         if (details.phones.isNotEmpty()) {
             body.addSection(getString(R.string.card_phones))

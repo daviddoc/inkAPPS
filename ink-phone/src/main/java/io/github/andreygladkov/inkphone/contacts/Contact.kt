@@ -23,6 +23,7 @@ data class ContactSummary(
     val hasPhone: Boolean,
     val numbers: List<String>,
     val accounts: Set<AccountRef>,
+    val searchFields: List<String> = emptyList(),
 ) {
     val numberDigits: List<String> = numbers.map { number -> number.filter(Char::isDigit) }
 }
